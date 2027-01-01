@@ -20,6 +20,7 @@
 #include "rawuartudplistener.h"
 #include "hmframe.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include <string.h>
 #include "udphelper.h"
 
@@ -50,7 +51,9 @@ RawUartUdpListener::RawUartUdpListener(RadioModuleConnector *radioModuleConnecto
     atomic_init(&_remotePort, (ushort)0);
     atomic_init(&_remoteAddress, 0u);
     atomic_init(&_counter, 0);
-    atomic_init(&_endpointConnectionIdentifier, 1);
+    // Odd start value (0 means "new connection" in the protocol), random so that a
+    // stale identifier of a CCU from before a restart of this board does not match.
+    atomic_init(&_endpointConnectionIdentifier, (int)((esp_random() & 0xfe) | 1));
 }
 
 void RawUartUdpListener::handlePacket(pbuf *pb, ip4_addr_t addr, uint16_t port)
@@ -105,8 +108,23 @@ void RawUartUdpListener::handlePacket(pbuf *pb, ip4_addr_t addr, uint16_t port)
             }
             else if (data[3] != (endpointConnectionIdentifier & 0xff))
             {
-                ESP_LOGE(TAG, "Received raw-uart reconnect packet with invalid endpoint identifier %d, should be %d", data[3], endpointConnectionIdentifier);
-                return;
+                if (atomic_load(&_remotePort) != 0)
+                {
+                    // another client holds the connection, keep it
+                    ESP_LOGE(TAG, "Received raw-uart reconnect packet with invalid endpoint identifier %d, should be %d", data[3], endpointConnectionIdentifier & 0xff);
+                    return;
+                }
+
+                // This board was restarted (e.g. power loss) while the CCU kept its
+                // session. The CCU driver retries the reconnect with its old identifier
+                // forever and never falls back to a new connection, so accept it as a new
+                // session. The CCU already started the connection before, it will not send
+                // "start connection" again, so frames of the radio module are forwarded
+                // right away.
+                ESP_LOGW(TAG, "Accepting raw-uart reconnect with unknown endpoint identifier %d as new connection", data[3]);
+                endpointConnectionIdentifier += 2;
+                atomic_store(&_endpointConnectionIdentifier, endpointConnectionIdentifier);
+                atomic_store(&_connectionStarted, true);
             }
 
             atomic_store(&_remotePort, (ushort)0);
