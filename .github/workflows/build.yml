@@ -1,0 +1,52 @@
+name: Build firmware
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'dependencies.lock') }}
+
+      - name: Install PlatformIO
+        run: pip install platformio intelhex
+
+      - name: Build WebUI
+        working-directory: webui
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build firmware
+        run: pio run -e hb-rf-eth
+
+      - name: Check image size
+        run: |
+          size=$(stat -c %s .pio/build/hb-rf-eth/firmware_*.bin)
+          max=$((0x1d0000))
+          echo "firmware size: $size / $max bytes"
+          test "$size" -le "$max"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: .pio/build/hb-rf-eth/firmware_*.bin

@@ -22,7 +22,11 @@
 #include "freertos/task.h"
 #include "esp_ota_ops.h"
 #include "esp_log.h"
-#include "esp_adc_cal.h"
+#include "esp_adc/adc_oneshot.h"
+#include "esp_adc/adc_cali.h"
+#include "esp_adc/adc_cali_scheme.h"
+#include "esp_mac.h"
+#include "esp_app_desc.h"
 #include "pins.h"
 
 #define DEFAULT_VREF 1100
@@ -38,8 +42,8 @@ void updateCPUUsageTask(void *arg)
 {
     TaskStatus_t *taskStatus = (TaskStatus_t *)malloc(25 * sizeof(TaskStatus_t));
 
-    TaskHandle_t idle0Task = xTaskGetIdleTaskHandleForCPU(0);
-    TaskHandle_t idle1Task = xTaskGetIdleTaskHandleForCPU(1);
+    TaskHandle_t idle0Task = xTaskGetIdleTaskHandleForCore(0);
+    TaskHandle_t idle1Task = xTaskGetIdleTaskHandleForCore(1);
 
     uint32_t totalRunTime = 0, idleRunTime = 0, lastTotalRunTime = 0, lastIdleRunTime = 0;
 
@@ -74,34 +78,49 @@ void updateCPUUsageTask(void *arg)
     vTaskDelete(NULL);
 }
 
-uint32_t get_voltage(adc_unit_t adc_unit, adc_channel_t adc_channel, adc_bits_width_t adc_width, adc_atten_t adc_atten)
+uint32_t get_voltage(adc_unit_t adc_unit, adc_channel_t adc_channel, adc_bitwidth_t adc_width, adc_atten_t adc_atten)
 {
-    esp_adc_cal_characteristics_t *adc_chars = reinterpret_cast<esp_adc_cal_characteristics_t *>(calloc(1, sizeof(esp_adc_cal_characteristics_t)));
-    esp_adc_cal_characterize(adc_unit, adc_atten, adc_width, DEFAULT_VREF, adc_chars);
+    uint32_t voltage = 0;
 
-    adc_gpio_init(adc_unit, adc_channel);
+    adc_oneshot_unit_handle_t adc_handle;
+    adc_oneshot_unit_init_cfg_t init_config = {};
+    init_config.unit_id = adc_unit;
+    if (adc_oneshot_new_unit(&init_config, &adc_handle) != ESP_OK)
+        return 0;
 
-    if (adc_unit == ADC_UNIT_1)
+    adc_oneshot_chan_cfg_t chan_config = {};
+    chan_config.atten = adc_atten;
+    chan_config.bitwidth = adc_width;
+    adc_oneshot_config_channel(adc_handle, adc_channel, &chan_config);
+
+    adc_cali_handle_t cali_handle = NULL;
+    adc_cali_line_fitting_config_t cali_config = {};
+    cali_config.unit_id = adc_unit;
+    cali_config.atten = adc_atten;
+    cali_config.bitwidth = adc_width;
+    cali_config.default_vref = DEFAULT_VREF;
+    bool calibrated = adc_cali_create_scheme_line_fitting(&cali_config, &cali_handle) == ESP_OK;
+
+    int raw = 0;
+    if (adc_oneshot_read(adc_handle, adc_channel, &raw) == ESP_OK)
     {
-        adc1_config_width(adc_width);
-        adc1_config_channel_atten((adc1_channel_t)adc_channel, adc_atten);
-    }
-    else
-    {
-        adc2_config_channel_atten((adc2_channel_t)adc_channel, adc_atten);
+        int mv = 0;
+        if (calibrated && adc_cali_raw_to_voltage(cali_handle, raw, &mv) == ESP_OK)
+            voltage = mv;
+        else
+            ESP_LOGW(TAG, "ADC calibration not available, raw value: %d", raw);
     }
 
-    uint32_t voltage;
-    esp_adc_cal_get_voltage(adc_channel, adc_chars, &voltage);
-
-    free(adc_chars);
+    if (calibrated)
+        adc_cali_delete_scheme_line_fitting(cali_handle);
+    adc_oneshot_del_unit(adc_handle);
 
     return voltage;
 }
 
 board_type_t detectBoard()
 {
-    uint32_t voltage = get_voltage(BOARD_REV_SENSE_UNIT, BOARD_REV_SENSE_CHANNEL, ADC_WIDTH_BIT_10, ADC_ATTEN_DB_11);
+    uint32_t voltage = get_voltage(BOARD_REV_SENSE_UNIT, BOARD_REV_SENSE_CHANNEL, ADC_BITWIDTH_10, ADC_ATTEN_DB_12);
 
     switch (voltage) // R31/R32
     {
@@ -118,7 +137,7 @@ board_type_t detectBoard()
         return BOARD_TYPE_REV_1_10_SK;
 
     default:
-        ESP_LOGW(TAG, "Could not determine board, voltage: %u", voltage);
+        ESP_LOGW(TAG, "Could not determine board, voltage: %lu", (unsigned long)voltage);
         return BOARD_TYPE_UNKNOWN;
     }
 }
@@ -131,7 +150,7 @@ SysInfo::SysInfo()
     esp_read_mac(baseMac, ESP_MAC_ETH);
     snprintf(_serial, sizeof(_serial), "%02X%02X%02X%02X%02X%02X", baseMac[0], baseMac[1], baseMac[2], baseMac[3], baseMac[4], baseMac[5]);
 
-    _currentVersion = esp_ota_get_app_description()->version;
+    _currentVersion = esp_app_get_description()->version;
 
     _board = detectBoard();
 }

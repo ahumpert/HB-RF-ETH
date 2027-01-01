@@ -20,6 +20,10 @@
 #include "settings.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "esp_mac.h"
+#include "esp_log.h"
+#include "esp_random.h"
+#include "mbedtls/pkcs5.h"
 #include <string.h>
 
 Settings::Settings()
@@ -30,16 +34,24 @@ Settings::Settings()
 static const char *TAG = "Settings";
 static const char *NVS_NAMESPACE = "HB-RF-ETH";
 
+#define ADMIN_PASSWORD_HASH_VERSION 1
+#define ADMIN_PASSWORD_HASH_ITERATIONS 10000
+
 #define GET_IP_ADDR(handle, name, var, defaultValue)  \
   if (nvs_get_u32(handle, name, &var.addr) != ESP_OK) \
   {                                                   \
     var.addr = defaultValue;                          \
   }
 
-#define GET_INT(handle, name, var, defaultValue) \
-  if (nvs_get_i32(handle, name, &var) != ESP_OK) \
-  {                                              \
-    var = defaultValue;                          \
+#define GET_INT(handle, name, var, defaultValue)           \
+  int32_t __##var##_temp;                                    \
+  if (nvs_get_i32(handle, name, &__##var##_temp) != ESP_OK)  \
+  {                                                          \
+    var = defaultValue;                                      \
+  }                                                          \
+  else                                                       \
+  {                                                          \
+    var = __##var##_temp;                                    \
   }
 
 #define GET_BOOL(handle, name, var, defaultValue)          \
@@ -72,10 +84,27 @@ void Settings::load()
 
   ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_open(NVS_NAMESPACE, NVS_READWRITE, &handle));
 
-  size_t adminPasswordLength = sizeof(_adminPassword);
-  if (nvs_get_str(handle, "adminPassword", _adminPassword, &adminPasswordLength) != ESP_OK)
+  size_t adminPasswordHashLength = sizeof(_adminPasswordHash);
+  if (nvs_get_blob(handle, "adminPwHash", &_adminPasswordHash, &adminPasswordHashLength) != ESP_OK ||
+      adminPasswordHashLength != sizeof(_adminPasswordHash) ||
+      _adminPasswordHash.version != ADMIN_PASSWORD_HASH_VERSION ||
+      _adminPasswordHash.iterations < 1000 || _adminPasswordHash.iterations > 1000000)
   {
-    strncpy(_adminPassword, "admin", sizeof(_adminPassword) - 1);
+    // Migrate the plain text password of firmware <= 1.3.x (or use the default)
+    char adminPassword[33] = {0};
+    size_t adminPasswordLength = sizeof(adminPassword);
+    if (nvs_get_str(handle, "adminPassword", adminPassword, &adminPasswordLength) != ESP_OK)
+    {
+      strncpy(adminPassword, "admin", sizeof(adminPassword) - 1);
+    }
+
+    setAdminPassword(adminPassword);
+    memset(adminPassword, 0, sizeof(adminPassword));
+
+    ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_set_blob(handle, "adminPwHash", &_adminPasswordHash, sizeof(_adminPasswordHash)));
+    nvs_erase_key(handle, "adminPassword");
+    ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_commit(handle));
+    ESP_LOGI(TAG, "Admin password migrated to PBKDF2 hash");
   }
 
   size_t hostnameLength = sizeof(_hostname);
@@ -106,6 +135,7 @@ void Settings::load()
   }
 
   GET_INT(handle, "ledBrightness", _ledBrightness, 100);
+  GET_BOOL(handle, "checkUpdates", _checkForUpdates, false);
 
   nvs_close(handle);
 }
@@ -116,7 +146,8 @@ void Settings::save()
 
   ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_open(NVS_NAMESPACE, NVS_READWRITE, &handle));
 
-  SET_STR(handle, "adminPassword", _adminPassword);
+  ESP_ERROR_CHECK_WITHOUT_ABORT(nvs_set_blob(handle, "adminPwHash", &_adminPasswordHash, sizeof(_adminPasswordHash)));
+  nvs_erase_key(handle, "adminPassword");
 
   SET_STR(handle, "hostname", _hostname);
   SET_BOOL(handle, "useDHCP", _useDHCP);
@@ -135,6 +166,7 @@ void Settings::save()
   SET_STR(handle, "ntpServer", _ntpServer);
 
   SET_INT(handle, "ledBrightness", _ledBrightness);
+  SET_BOOL(handle, "checkUpdates", _checkForUpdates);
 
   nvs_close(handle);
 }
@@ -151,14 +183,46 @@ void Settings::clear()
   load();
 }
 
-char *Settings::getAdminPassword()
+static bool derive_password_hash(const char *password, const uint8_t *salt, size_t saltLength, uint32_t iterations, uint8_t *hash, size_t hashLength)
 {
-  return _adminPassword;
+  return mbedtls_pkcs5_pbkdf2_hmac_ext(MBEDTLS_MD_SHA256,
+                                       (const unsigned char *)password, strlen(password),
+                                       salt, saltLength, iterations, hashLength, hash) == 0;
 }
 
-void Settings::setAdminPassword(char *adminPassword)
+bool Settings::checkAdminPassword(const char *password)
 {
-  strncpy(_adminPassword, adminPassword, sizeof(_adminPassword) - 1);
+  if (password == NULL)
+    return false;
+
+  uint8_t hash[sizeof(_adminPasswordHash.hash)];
+  if (!derive_password_hash(password, _adminPasswordHash.salt, sizeof(_adminPasswordHash.salt),
+                            _adminPasswordHash.iterations, hash, sizeof(hash)))
+    return false;
+
+  // constant time comparison
+  uint8_t diff = 0;
+  for (size_t i = 0; i < sizeof(hash); i++)
+    diff |= hash[i] ^ _adminPasswordHash.hash[i];
+
+  return diff == 0;
+}
+
+void Settings::setAdminPassword(const char *adminPassword)
+{
+  if (adminPassword == NULL || adminPassword[0] == 0)
+    return;
+
+  admin_password_hash_t newHash = {};
+  newHash.version = ADMIN_PASSWORD_HASH_VERSION;
+  newHash.iterations = ADMIN_PASSWORD_HASH_ITERATIONS;
+  esp_fill_random(newHash.salt, sizeof(newHash.salt));
+
+  if (derive_password_hash(adminPassword, newHash.salt, sizeof(newHash.salt), newHash.iterations,
+                           newHash.hash, sizeof(newHash.hash)))
+    _adminPasswordHash = newHash;
+  else
+    ESP_LOGE(TAG, "Could not hash admin password, keeping the old one");
 }
 
 char *Settings::getHostname()
@@ -198,7 +262,8 @@ ip4_addr_t Settings::getDns2()
 
 void Settings::setNetworkSettings(char *hostname, bool useDHCP, ip4_addr_t localIP, ip4_addr_t netmask, ip4_addr_t gateway, ip4_addr_t dns1, ip4_addr_t dns2)
 {
-  strncpy(_hostname, hostname, sizeof(_hostname) - 1);
+  if (hostname != NULL && hostname != _hostname)
+    strncpy(_hostname, hostname, sizeof(_hostname) - 1);
   _useDHCP = useDHCP;
   _localIP = localIP;
   _netmask = netmask;
@@ -244,7 +309,8 @@ char *Settings::getNtpServer()
 
 void Settings::setNtpServer(char *ntpServer)
 {
-  strncpy(_ntpServer, ntpServer, sizeof(_ntpServer) - 1);
+  if (ntpServer != NULL && ntpServer != _ntpServer)
+    strncpy(_ntpServer, ntpServer, sizeof(_ntpServer) - 1);
 }
 
 int Settings::getLEDBrightness()
@@ -255,4 +321,14 @@ int Settings::getLEDBrightness()
 void Settings::setLEDBrightness(int ledBrightness)
 {
   _ledBrightness = ledBrightness;
+}
+
+bool Settings::getCheckForUpdates()
+{
+  return _checkForUpdates;
+}
+
+void Settings::setCheckForUpdates(bool checkForUpdates)
+{
+  _checkForUpdates = checkForUpdates;
 }

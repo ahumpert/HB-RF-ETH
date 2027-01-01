@@ -20,6 +20,7 @@
 #pragma once
 
 #include <stdio.h>
+#include <stdint.h>
 #include <lwip/ip4_addr.h>
 
 typedef enum
@@ -32,7 +33,14 @@ typedef enum
 class Settings
 {
 private:
-  char _adminPassword[33] = {0};
+  // PBKDF2-HMAC-SHA256 of the admin password, stored as NVS blob "adminPwHash"
+  struct __attribute__((packed)) admin_password_hash_t
+  {
+    uint8_t version;
+    uint32_t iterations;
+    uint8_t salt[16];
+    uint8_t hash[32];
+  } _adminPasswordHash = {};
 
   char _hostname[33] = {0};
   bool _useDHCP;
@@ -52,14 +60,19 @@ private:
 
   int _ledBrightness;
 
+  bool _checkForUpdates;
+
 public:
+  bool getCheckForUpdates();
+  void setCheckForUpdates(bool checkForUpdates);
+
   Settings();
   void load();
   void save();
   void clear();
 
-  char *getAdminPassword();
-  void setAdminPassword(char* password);
+  bool checkAdminPassword(const char *password);
+  void setAdminPassword(const char *password);
 
   char *getHostname();
   bool getUseDHCP();

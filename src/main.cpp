@@ -26,7 +26,7 @@
 #include "pins.h"
 #include "led.h"
 #include "settings.h"
-#include "rtc.h"
+#include "externalrtc.h"
 #include "systemclock.h"
 #include "dcf.h"
 #include "ntpclient.h"
@@ -160,7 +160,7 @@ void app_main()
     RawUartUdpListener rawUartUdpLister(&radioModuleConnector);
     rawUartUdpLister.start();
 
-    UpdateCheck updateCheck(&sysInfo, &statusLED);
+    UpdateCheck updateCheck(&settings, &sysInfo, &statusLED);
     updateCheck.start();
 
     WebUI webUI(&settings, &statusLED, &sysInfo, &updateCheck, &ethernet, &rawUartUdpLister, &radioModuleConnector, &radioModuleDetector);

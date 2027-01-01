@@ -1,5 +1,5 @@
 <template>
-  <div id="app" class="container" style="max-width: 600px">
+  <div class="container" style="max-width: 600px">
     <Header></Header>
     <router-view></router-view>
   </div>
@@ -15,3 +15,14 @@ export default {
   }
 };
 </script>
+
+<style>
+/* Bootstrap 5 dropped .form-group spacing used by the Bootstrap 4 layout */
+.b-form-group {
+  margin-bottom: 1rem;
+}
+
+.b-form-group .form-text {
+  display: block;
+}
+</style>

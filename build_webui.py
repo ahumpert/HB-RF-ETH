@@ -1,30 +1,15 @@
-from shutil import copyfile
-from subprocess import check_output, CalledProcessError
-import sys
+from subprocess import check_call
 import os
 import platform
-import subprocess
 
 Import("env")
 
-def is_tool(name):
-    cmd = "where" if platform.system() == "Windows" else "which"
-    try:
-        check_output([cmd, name])
-        return True
-    except:
-        return False
-
 def build_web():
-    if is_tool("npm"):
-        os.chdir("webui")
-        print("Attempting to build webpage...")
-        try:
-            if platform.system() == "Windows":
-                print(check_output(["npm.cmd", "run", "build"]))
-            else:
-                print(check_output(["npm", "run", "build"]))
-        finally:
-            os.chdir("..");
+    npm = "npm.cmd" if platform.system() == "Windows" else "npm"
+    webui = os.path.join(env.subst("$PROJECT_DIR"), "webui")
+    print("Building WebUI...")
+    if not os.path.isdir(os.path.join(webui, "node_modules")):
+        check_call([npm, "ci"], cwd=webui)
+    check_call([npm, "run", "build"], cwd=webui)
 
 build_web()
