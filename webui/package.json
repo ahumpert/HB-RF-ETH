@@ -1,6 +1,6 @@
 {
   "name": "webui",
-  "version": "1.4.0-dev",
+  "version": "1.4.0",
   "description": "WebUI of HB-RF-ETH firmware",
   "private": true,
   "type": "module",
