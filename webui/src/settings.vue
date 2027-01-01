@@ -119,6 +119,7 @@
       </b-form-group>
 
       <b-alert variant="success" v-model="showSuccess" dismissible>{{ t("saveSuccess") }}</b-alert>
+      <restart v-if="showSuccess" class="mb-3"></restart>
       <b-alert variant="danger" v-model="showError" dismissible>{{ t("saveError") }}</b-alert>
 
       <b-form-group label-cols-sm="9">
@@ -135,6 +136,7 @@
 
 <script>
 import { useI18n } from "vue-i18n";
+import Restart from "./restart.vue";
 import { useVuelidate } from "@vuelidate/core";
 import {
   required,
@@ -217,6 +219,9 @@ const MESSAGES = {
 
 export default {
   name: "Settings",
+  components: {
+    Restart
+  },
   setup() {
     const { t } = useI18n({
       messages: MESSAGES

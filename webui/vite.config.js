@@ -26,7 +26,7 @@ function gzipOutput() {
 //   HB_RF_ETH=http://<device> npm run dev   (or: npm run build && npx vite preview)
 const device = process.env.HB_RF_ETH
 const proxy = device
-  ? Object.fromEntries(['/login.json', '/sysinfo.json', '/settings.json', '/ota_update'].map(p => [p, { target: device, changeOrigin: true }]))
+  ? Object.fromEntries(['/login.json', '/sysinfo.json', '/settings.json', '/ota_update', '/restart.json'].map(p => [p, { target: device, changeOrigin: true }]))
   : undefined
 
 export default defineConfig({

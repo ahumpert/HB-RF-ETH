@@ -10,6 +10,7 @@ import {
   BButton,
   BCard,
   BForm,
+  BFormCheckbox,
   BFormGroup,
   BFormInput,
   BFormRadio,
@@ -305,7 +306,7 @@ app.use(i18n);
 app.use(createBootstrap());
 
 for (const [name, component] of Object.entries({
-  BAlert, BButton, BCard, BForm, BFormGroup, BFormInput, BFormRadio, BFormRadioGroup,
+  BAlert, BButton, BCard, BForm, BFormCheckbox, BFormGroup, BFormInput, BFormRadio, BFormRadioGroup,
   BFormSelect, BFormSelectOption, BInputGroup, BListGroup, BListGroupItem
 })) {
   app.component(name, component);
