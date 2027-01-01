@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <inttypes.h>
 #include <sys/param.h>
 #include "webui.h"
 #include "esp_log.h"
@@ -91,7 +92,7 @@ void formatRadioMAC(uint32_t radioMAC, char *buf)
     }
     else
     {
-        sprintf(buf, "0x%06X", radioMAC);
+        sprintf(buf, "0x%06" PRIX32, radioMAC);
     }
 }
 
