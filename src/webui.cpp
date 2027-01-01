@@ -26,6 +26,7 @@
 #include "esp_log.h"
 #include "cJSON.h"
 #include "esp_ota_ops.h"
+#include "esp_app_desc.h"
 #include "esp_timer.h"
 #include "mbedtls/md.h"
 #include "mbedtls/base64.h"
@@ -37,16 +38,52 @@ static const char *TAG = "WebUI";
     extern const size_t _resource##_length asm(#_resource "_length");  \
     esp_err_t _resource##_handler_func(httpd_req_t *req)               \
     {                                                                  \
-        httpd_resp_set_type(req, _contentType);                        \
-        httpd_resp_set_hdr(req, "Content-Encoding", "gzip");           \
-        httpd_resp_send(req, _resource, _resource##_length);           \
-        return ESP_OK;                                                 \
+        return send_embedded_file(req, _contentType, _resource,        \
+                                  _resource##_length);                 \
     };                                                                 \
     httpd_uri_t _resource##_handler = {                                \
         .uri = _uri,                                                   \
         .method = HTTP_GET,                                            \
         .handler = _resource##_handler_func,                           \
         .user_ctx = NULL};
+
+// The WebUI files have fixed names and change with every firmware update, so
+// browsers must revalidate them. The ETag is derived from the firmware image.
+static const char *get_firmware_etag()
+{
+    static char etag[19] = {0};
+
+    if (!etag[0])
+    {
+        const uint8_t *sha = esp_app_get_description()->app_elf_sha256;
+        etag[0] = '"';
+        for (int i = 0; i < 8; i++)
+            snprintf(etag + 1 + i * 2, 3, "%02x", sha[i]);
+        etag[17] = '"';
+        etag[18] = 0;
+    }
+
+    return etag;
+}
+
+static esp_err_t send_embedded_file(httpd_req_t *req, const char *contentType, const char *data, size_t length)
+{
+    const char *etag = get_firmware_etag();
+    char ifNoneMatch[64];
+
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    httpd_resp_set_hdr(req, "ETag", etag);
+
+    if (httpd_req_get_hdr_value_str(req, "If-None-Match", ifNoneMatch, sizeof(ifNoneMatch)) == ESP_OK && strcmp(ifNoneMatch, etag) == 0)
+    {
+        httpd_resp_set_status(req, "304 Not Modified");
+        return httpd_resp_send(req, NULL, 0);
+    }
+
+    httpd_resp_set_type(req, contentType);
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    return httpd_resp_send(req, data, length);
+}
 
 EMBED_HANDLER("/*", index_html_gz, "text/html")
 EMBED_HANDLER("/main.js", main_js_gz, "application/javascript")
