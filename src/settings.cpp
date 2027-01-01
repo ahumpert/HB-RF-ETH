@@ -166,7 +166,8 @@ char *Settings::getAdminPassword()
 
 void Settings::setAdminPassword(char *adminPassword)
 {
-  strncpy(_adminPassword, adminPassword, sizeof(_adminPassword) - 1);
+  if (adminPassword != NULL && adminPassword != _adminPassword)
+    strncpy(_adminPassword, adminPassword, sizeof(_adminPassword) - 1);
 }
 
 char *Settings::getHostname()
@@ -206,7 +207,8 @@ ip4_addr_t Settings::getDns2()
 
 void Settings::setNetworkSettings(char *hostname, bool useDHCP, ip4_addr_t localIP, ip4_addr_t netmask, ip4_addr_t gateway, ip4_addr_t dns1, ip4_addr_t dns2)
 {
-  strncpy(_hostname, hostname, sizeof(_hostname) - 1);
+  if (hostname != NULL && hostname != _hostname)
+    strncpy(_hostname, hostname, sizeof(_hostname) - 1);
   _useDHCP = useDHCP;
   _localIP = localIP;
   _netmask = netmask;
@@ -252,7 +254,8 @@ char *Settings::getNtpServer()
 
 void Settings::setNtpServer(char *ntpServer)
 {
-  strncpy(_ntpServer, ntpServer, sizeof(_ntpServer) - 1);
+  if (ntpServer != NULL && ntpServer != _ntpServer)
+    strncpy(_ntpServer, ntpServer, sizeof(_ntpServer) - 1);
 }
 
 int Settings::getLEDBrightness()
