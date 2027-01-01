@@ -19,26 +19,57 @@
 
 #include "updatecheck.h"
 #include "esp_http_client.h"
+#include "esp_crt_bundle.h"
 #include "esp_log.h"
-#include "string.h"
-#include "cJSON.h"
+#include <string.h>
+#include <stdlib.h>
+#include <ctype.h>
 
 static const char *TAG = "UpdateCheck";
 
 void _update_check_task_func(void *parameter)
 {
-  {
-    ((UpdateCheck *)parameter)->_taskFunc();
-  }
+  ((UpdateCheck *)parameter)->_taskFunc();
 }
 
-UpdateCheck::UpdateCheck(SysInfo* sysInfo, LED *statusLED) : _sysInfo(sysInfo), _statusLED(statusLED)
+// Compares dotted numeric versions ("1.10.0" > "1.9.2"), ignoring a leading "v"
+// and any suffix after the numeric part. Returns <0, 0 or >0.
+static int compareVersions(const char *a, const char *b)
+{
+  if (*a == 'v' || *a == 'V')
+    a++;
+  if (*b == 'v' || *b == 'V')
+    b++;
+
+  while (isdigit((unsigned char)*a) || isdigit((unsigned char)*b))
+  {
+    char *endA, *endB;
+    long va = strtol(a, &endA, 10);
+    long vb = strtol(b, &endB, 10);
+    if (va != vb)
+      return va < vb ? -1 : 1;
+    a = (*endA == '.') ? endA + 1 : endA;
+    b = (*endB == '.') ? endB + 1 : endB;
+  }
+  return 0;
+}
+
+static esp_err_t _http_event_handler(esp_http_client_event_t *evt)
+{
+  if (evt->event_id == HTTP_EVENT_ON_HEADER && strcasecmp(evt->header_key, "Location") == 0)
+  {
+    ((UpdateCheck *)evt->user_data)->_setLatestVersionFromLocation(evt->header_value);
+  }
+  return ESP_OK;
+}
+
+UpdateCheck::UpdateCheck(Settings *settings, SysInfo *sysInfo, LED *statusLED) : _settings(settings), _sysInfo(sysInfo), _statusLED(statusLED)
 {
 }
 
 void UpdateCheck::start()
 {
-  xTaskCreate(_update_check_task_func, "UpdateCheck", 4096, this, 3, &_tHandle);
+  xTaskCreate(_update_check_task_func, "UpdateCheck", 6144, this, 3, &_tHandle);
 }
 
 void UpdateCheck::stop()
@@ -51,33 +82,51 @@ const char *UpdateCheck::getLatestVersion()
   return _latestVersion;
 }
 
+void UpdateCheck::_setLatestVersionFromLocation(const char *location)
+{
+  // Expected: https://github.com/<owner>/<repo>/releases/tag/v1.2.3
+  const char *tag = strstr(location, "/releases/tag/");
+  if (tag == NULL)
+    return;
+  tag += strlen("/releases/tag/");
+  if (*tag == 'v' || *tag == 'V')
+    tag++;
+
+  size_t len = 0;
+  while (tag[len] != 0 && (isalnum((unsigned char)tag[len]) || tag[len] == '.' || tag[len] == '-') && len < sizeof(_latestVersion) - 1)
+    len++;
+
+  if (len > 0 && isdigit((unsigned char)tag[0]))
+  {
+    memcpy(_latestVersion, tag, len);
+    _latestVersion[len] = 0;
+  }
+}
+
 void UpdateCheck::_updateLatestVersion()
 {
-  char url[128];
-  snprintf(url, sizeof(url), "https://www.debmatic.de/hb-rf-eth/latestVersion.json?board=%d&serial=%s&version=%s", _sysInfo->getBoardType(), _sysInfo->getSerialNumber(), _sysInfo->getCurrentVersion());
-
   esp_http_client_config_t config = {};
-  config.url = url;
+  config.url = "https://github.com/" UPDATE_CHECK_REPO "/releases/latest";
+  config.method = HTTP_METHOD_HEAD;
+  config.disable_auto_redirect = true;
+  config.crt_bundle_attach = esp_crt_bundle_attach;
+  config.event_handler = _http_event_handler;
+  config.user_data = this;
+  config.timeout_ms = 10000;
+  config.buffer_size_tx = 1024;
 
   esp_http_client_handle_t client = esp_http_client_init(&config);
+  if (client == NULL)
+    return;
 
-  if (esp_http_client_perform(client) == ESP_OK)
+  esp_err_t err = esp_http_client_perform(client);
+  if (err != ESP_OK)
   {
-    char buffer[128];
-    int len = esp_http_client_read(client, buffer, sizeof(buffer) - 1);
-
-    if (len > 0)
-    {
-      buffer[len] = 0;
-      cJSON *json = cJSON_Parse(buffer);
-
-      char *latestVersion = cJSON_GetStringValue(cJSON_GetObjectItem(json, "version"));
-      if (latestVersion != NULL)
-      {
-        strcpy(_latestVersion, latestVersion);
-      }
-      cJSON_Delete(json);
-    }
+    ESP_LOGW(TAG, "Update check failed: %s", esp_err_to_name(err));
+  }
+  else
+  {
+    ESP_LOGI(TAG, "Update check returned HTTP %d, latest version: %s", esp_http_client_get_status_code(client), _latestVersion);
   }
 
   esp_http_client_cleanup(client);
@@ -90,17 +139,20 @@ void UpdateCheck::_taskFunc()
 
   for (;;)
   {
-    ESP_LOGI(TAG, "Start checking for the latest available firmware.");
-    _updateLatestVersion();
+    if (_settings->getCheckForUpdates())
+    {
+      ESP_LOGI(TAG, "Start checking for the latest available firmware.");
+      _updateLatestVersion();
 
-    if (strcmp(_latestVersion, "n/a") != 0 && strcmp(_sysInfo->getCurrentVersion(), _latestVersion) < 0)
-    {
-      ESP_LOGW(TAG, "An updated firmware with version %s is available.", _latestVersion);
-      _statusLED->setState(LED_STATE_BLINK_SLOW);
-    }
-    else
-    {
-      ESP_LOGI(TAG, "There is no newer firmware available.");
+      if (strcmp(_latestVersion, "n/a") != 0 && compareVersions(_sysInfo->getCurrentVersion(), _latestVersion) < 0)
+      {
+        ESP_LOGW(TAG, "An updated firmware with version %s is available.", _latestVersion);
+        _statusLED->setState(LED_STATE_BLINK_SLOW);
+      }
+      else
+      {
+        ESP_LOGI(TAG, "There is no newer firmware available.");
+      }
     }
 
     vTaskDelay((8 * 60 * 60000) / portTICK_PERIOD_MS); // 8h

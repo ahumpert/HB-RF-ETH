@@ -126,6 +126,7 @@ const moduleSettings = {
     gpsBaudrate: 9600,
     ntpServer: "",
     ledBrightness: 100,
+    checkForUpdates: false,
   }),
   mutations: {
     settings(state, value) {
@@ -141,6 +142,7 @@ const moduleSettings = {
       state.gpsBaudrate = value.gpsBaudrate;
       state.ntpServer = value.ntpServer;
       state.ledBrightness = value.ledBrightness;
+      state.checkForUpdates = value.checkForUpdates;
     },
   },
   actions: {

@@ -112,6 +112,7 @@ void Settings::load()
   }
 
   GET_INT(handle, "ledBrightness", _ledBrightness, 100);
+  GET_BOOL(handle, "checkUpdates", _checkForUpdates, false);
 
   nvs_close(handle);
 }
@@ -141,6 +142,7 @@ void Settings::save()
   SET_STR(handle, "ntpServer", _ntpServer);
 
   SET_INT(handle, "ledBrightness", _ledBrightness);
+  SET_BOOL(handle, "checkUpdates", _checkForUpdates);
 
   nvs_close(handle);
 }
@@ -261,4 +263,14 @@ int Settings::getLEDBrightness()
 void Settings::setLEDBrightness(int ledBrightness)
 {
   _ledBrightness = ledBrightness;
+}
+
+bool Settings::getCheckForUpdates()
+{
+  return _checkForUpdates;
+}
+
+void Settings::setCheckForUpdates(bool checkForUpdates)
+{
+  _checkForUpdates = checkForUpdates;
 }

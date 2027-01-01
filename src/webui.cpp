@@ -229,6 +229,7 @@ void add_settings(cJSON *root)
     cJSON_AddStringToObject(settings, "ntpServer", _settings->getNtpServer());
 
     cJSON_AddNumberToObject(settings, "ledBrightness", _settings->getLEDBrightness());
+    cJSON_AddBoolToObject(settings, "checkForUpdates", _settings->getCheckForUpdates());
 }
 
 esp_err_t get_settings_json_handler_func(httpd_req_t *req)
@@ -327,6 +328,10 @@ esp_err_t post_settings_json_handler_func(httpd_req_t *req)
         _settings->setGpsBaudrate(gpsBaudrate);
         _settings->setNtpServer(ntpServer);
         _settings->setLEDBrightness(ledBrightness);
+
+        cJSON *checkForUpdates = cJSON_GetObjectItem(root, "checkForUpdates");
+        if (cJSON_IsBool(checkForUpdates))
+            _settings->setCheckForUpdates(cJSON_IsTrue(checkForUpdates));
 
         _settings->save();
 

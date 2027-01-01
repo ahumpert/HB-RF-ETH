@@ -23,10 +23,18 @@
 #include "freertos/task.h"
 #include "sysinfo.h"
 #include "led.h"
+#include "settings.h"
+
+// Latest release is looked up via the redirect of
+// https://github.com/<UPDATE_CHECK_REPO>/releases/latest -> .../releases/tag/v<version>
+#ifndef UPDATE_CHECK_REPO
+#define UPDATE_CHECK_REPO "ahumpert/HB-RF-ETH"
+#endif
 
 class UpdateCheck
 {
 private:
+    Settings *_settings;
     SysInfo* _sysInfo;
     LED *_statusLED;
     TaskHandle_t _tHandle = NULL;   
@@ -34,11 +42,12 @@ private:
     char _latestVersion[33] = "n/a";
 
 public:
-    UpdateCheck(SysInfo* sysInfo, LED *statusLED);
+    UpdateCheck(Settings *settings, SysInfo* sysInfo, LED *statusLED);
     void start();
     void stop();
 
     const char* getLatestVersion();
 
     void _taskFunc();
+    void _setLatestVersionFromLocation(const char *location);
 };

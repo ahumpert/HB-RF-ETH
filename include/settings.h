@@ -52,7 +52,12 @@ private:
 
   int _ledBrightness;
 
+  bool _checkForUpdates;
+
 public:
+  bool getCheckForUpdates();
+  void setCheckForUpdates(bool checkForUpdates);
+
   Settings();
   void load();
   void save();

@@ -116,6 +116,12 @@
           </b-form-select>
         </b-input-group>
       </b-form-group>
+      <b-form-group :label="$t('checkForUpdates')" label-cols-sm="4" :description="$t('checkForUpdatesHint')">
+        <b-form-radio-group buttons v-model="checkForUpdates">
+          <b-form-radio :value="true">{{ $t('enabled') }}</b-form-radio>
+          <b-form-radio :value="false">{{ $t('disabled') }}</b-form-radio>
+        </b-form-radio-group>
+      </b-form-group>
 
       <b-alert
         variant="success"
@@ -215,6 +221,7 @@ export default {
       gpsBaudrate: 9600,
       ntpServer: "",
       ledBrightness: 100,
+      checkForUpdates: false,
 
       showSuccess: null,
       showError: null
@@ -232,6 +239,7 @@ export default {
     this.gpsBaudrate = this.$store.state.settings.gpsBaudrate;
     this.ntpServer = this.$store.state.settings.ntpServer;
     this.ledBrightness = this.$store.state.settings.ledBrightness;
+    this.checkForUpdates = this.$store.state.settings.checkForUpdates;
 
     this.unwatch = this.$store.watch(
       (state, getters) => {
@@ -249,6 +257,7 @@ export default {
         this.gpsBaudrate = value.gpsBaudrate;
         this.ntpServer = value.ntpServer;
         this.ledBrightness = value.ledBrightness;
+        this.checkForUpdates = value.checkForUpdates;
       },
       { deep: true }
     );
@@ -340,7 +349,8 @@ export default {
           dcfOffset: self.dcfOffset,
           gpsBaudrate: self.gpsBaudrate,
           ntpServer: self.ntpServer,
-          ledBrightness: self.ledBrightness
+          ledBrightness: self.ledBrightness,
+          checkForUpdates: self.checkForUpdates
         })
         .then(
           () => {
@@ -377,6 +387,8 @@ export default {
         dcfOffset: "DCF Versatz",
         gpsBaudrate: "GPS Baudrate",
         ledBrightness: "LED Helligkeit",
+        checkForUpdates: "Nach Updates suchen",
+        checkForUpdatesHint: "Prüft alle 8 Stunden die neueste Version auf GitHub (ohne Seriennummer).",
         save: "Speichern",
         saveSuccess:
           "Einstellungen wurden erfolgreich gespeichert. Bitte starten Sie das System neu um sie zu übernehmen.",
@@ -404,6 +416,8 @@ export default {
         dcfOffset: "DCF Offset",
         gpsBaudrate: "GPS Baudrate",
         ledBrightness: "LED brightness",
+        checkForUpdates: "Check for updates",
+        checkForUpdatesHint: "Checks GitHub for the latest release every 8 hours (no serial number is sent).",
         save: "Save",
         saveSuccess:
           "Settings were successfully saved. Please restart to take them effect.",
