@@ -65,6 +65,7 @@ const moduleLogin = {
 const moduleSysInfo = {
   namespaced: true,
   state: () => ({
+    authenticated: false,
     serial: "",
     currentVersion: "",
     latestVersion: "",
@@ -79,17 +80,19 @@ const moduleSysInfo = {
   }),
   mutations: {
     sysInfo(state, newState) {
-      state.serial = newState.serial;
+      // serial numbers, radio addresses and the CCU address are only sent after login
+      state.authenticated = newState.authenticated === true;
+      state.serial = newState.serial || "";
       state.currentVersion = newState.currentVersion;
       state.latestVersion = newState.latestVersion;
-      state.rawUartRemoteAddress = newState.rawUartRemoteAddress;
+      state.rawUartRemoteAddress = newState.rawUartRemoteAddress || "";
       state.memoryUsage = newState.memoryUsage;
       state.cpuUsage = newState.cpuUsage;
       state.radioModuleType = newState.radioModuleType;
-      state.radioModuleSerial = newState.radioModuleSerial;
-      state.radioModuleBidCosRadioMAC = newState.radioModuleBidCosRadioMAC;
-      state.radioModuleHmIPRadioMAC = newState.radioModuleHmIPRadioMAC;
-      state.radioModuleSGTIN = newState.radioModuleSGTIN;
+      state.radioModuleSerial = newState.radioModuleSerial || "";
+      state.radioModuleBidCosRadioMAC = newState.radioModuleBidCosRadioMAC || "";
+      state.radioModuleHmIPRadioMAC = newState.radioModuleHmIPRadioMAC || "";
+      state.radioModuleSGTIN = newState.radioModuleSGTIN || "";
     },
   },
   actions: {

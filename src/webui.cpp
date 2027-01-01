@@ -231,14 +231,15 @@ esp_err_t get_sysinfo_json_handler_func(httpd_req_t *req)
 
     cJSON *sysinfo = cJSON_AddObjectToObject(root, "sysInfo");
 
-    cJSON_AddStringToObject(sysinfo, "serial", _sysInfo->getSerialNumber());
+    // Serial numbers, radio addresses and the CCU address only for logged in users
+    bool authenticated = validate_auth(req) == ESP_OK;
+    cJSON_AddBoolToObject(sysinfo, "authenticated", authenticated);
+
     cJSON_AddStringToObject(sysinfo, "currentVersion", _sysInfo->getCurrentVersion());
     cJSON_AddStringToObject(sysinfo, "latestVersion", _updateCheck->getLatestVersion());
 
     cJSON_AddNumberToObject(sysinfo, "memoryUsage", _sysInfo->getMemoryUsage());
     cJSON_AddNumberToObject(sysinfo, "cpuUsage", _sysInfo->getCpuUsage());
-
-    cJSON_AddStringToObject(sysinfo, "rawUartRemoteAddress", ip2str(_rawUartUdpListener->getConnectedRemoteAddress()));
 
     switch (_radioModuleDetector->getRadioModuleType())
     {
@@ -252,13 +253,19 @@ esp_err_t get_sysinfo_json_handler_func(httpd_req_t *req)
         cJSON_AddStringToObject(sysinfo, "radioModuleType", "-");
         break;
     }
-    cJSON_AddStringToObject(sysinfo, "radioModuleSerial", _radioModuleDetector->getSerial());
-    char radioMAC[9];
-    formatRadioMAC(_radioModuleDetector->getBidCosRadioMAC(), radioMAC);
-    cJSON_AddStringToObject(sysinfo, "radioModuleBidCosRadioMAC", radioMAC);
-    formatRadioMAC(_radioModuleDetector->getHmIPRadioMAC(), radioMAC);
-    cJSON_AddStringToObject(sysinfo, "radioModuleHmIPRadioMAC", radioMAC);
-    cJSON_AddStringToObject(sysinfo, "radioModuleSGTIN", _radioModuleDetector->getSGTIN());
+
+    if (authenticated)
+    {
+        cJSON_AddStringToObject(sysinfo, "serial", _sysInfo->getSerialNumber());
+        cJSON_AddStringToObject(sysinfo, "rawUartRemoteAddress", ip2str(_rawUartUdpListener->getConnectedRemoteAddress()));
+        cJSON_AddStringToObject(sysinfo, "radioModuleSerial", _radioModuleDetector->getSerial());
+        char radioMAC[9];
+        formatRadioMAC(_radioModuleDetector->getBidCosRadioMAC(), radioMAC);
+        cJSON_AddStringToObject(sysinfo, "radioModuleBidCosRadioMAC", radioMAC);
+        formatRadioMAC(_radioModuleDetector->getHmIPRadioMAC(), radioMAC);
+        cJSON_AddStringToObject(sysinfo, "radioModuleHmIPRadioMAC", radioMAC);
+        cJSON_AddStringToObject(sysinfo, "radioModuleSGTIN", _radioModuleDetector->getSGTIN());
+    }
 
     const char *json = cJSON_Print(root);
     httpd_resp_sendstr(req, json);

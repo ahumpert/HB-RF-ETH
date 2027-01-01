@@ -7,7 +7,7 @@
     class="mb-3"
   >
     <b-form @submit.stop.prevent>
-      <b-form-group :label="$t('serial')" label-cols-sm="4">
+      <b-form-group v-if="$store.state.sysInfo.authenticated" :label="$t('serial')" label-cols-sm="4">
         <b-form-input type="text" v-model="this.$store.state.sysInfo.serial" disabled></b-form-input>
       </b-form-group>
       <b-form-group :label="$t('cpuUsage')" label-cols-sm="4">
@@ -26,24 +26,27 @@
           ></b-progress-bar>
         </b-progress>
       </b-form-group>
-      <b-form-group :label="$t('rawUartRemoteAddress')" label-cols-sm="4">
+      <b-form-group v-if="$store.state.sysInfo.authenticated" :label="$t('rawUartRemoteAddress')" label-cols-sm="4">
         <b-form-input type="text" v-model="this.$store.state.sysInfo.rawUartRemoteAddress" disabled></b-form-input>
       </b-form-group>
       <b-form-group :label="$t('radioModuleType')" label-cols-sm="4">
         <b-form-input type="text" v-model="this.$store.state.sysInfo.radioModuleType" disabled></b-form-input>
       </b-form-group>
-      <b-form-group :label="$t('radioModuleSerial')" label-cols-sm="4">
+      <b-form-group v-if="$store.state.sysInfo.authenticated" :label="$t('radioModuleSerial')" label-cols-sm="4">
         <b-form-input type="text" v-model="this.$store.state.sysInfo.radioModuleSerial" disabled></b-form-input>
       </b-form-group>
-      <b-form-group :label="$t('radioModuleBidCosRadioMAC')" label-cols-sm="4">
+      <b-form-group v-if="$store.state.sysInfo.authenticated" :label="$t('radioModuleBidCosRadioMAC')" label-cols-sm="4">
         <b-form-input type="text" v-model="this.$store.state.sysInfo.radioModuleBidCosRadioMAC" disabled></b-form-input>
       </b-form-group>
-      <b-form-group :label="$t('radioModuleHmIPRadioMAC')" label-cols-sm="4">
+      <b-form-group v-if="$store.state.sysInfo.authenticated" :label="$t('radioModuleHmIPRadioMAC')" label-cols-sm="4">
         <b-form-input type="text" v-model="this.$store.state.sysInfo.radioModuleHmIPRadioMAC" disabled></b-form-input>
       </b-form-group>
-      <b-form-group :label="$t('radioModuleSGTIN')" label-cols-sm="4">
+      <b-form-group v-if="$store.state.sysInfo.authenticated" :label="$t('radioModuleSGTIN')" label-cols-sm="4">
         <b-form-input type="text" v-model="this.$store.state.sysInfo.radioModuleSGTIN" disabled></b-form-input>
       </b-form-group>
+      <p v-if="!$store.state.sysInfo.authenticated" class="text-muted small mb-0">
+        <router-link to="/login?redirect=/">{{ $t('loginForDetails') }}</router-link>
+      </p>
     </b-form>
   </b-card>
 </template>
@@ -100,7 +103,8 @@ export default {
         radioModuleSerial: "Seriennummer",
         radioModuleBidCosRadioMAC: "Funkadresse (BidCos)",
         radioModuleHmIPRadioMAC: "Funkadresse (HmIP)",
-        radioModuleSGTIN: "SGTIN"
+        radioModuleSGTIN: "SGTIN",
+        loginForDetails: "Anmelden, um Seriennummern, Funkadressen und die verbundene CCU anzuzeigen"
       },
       en: {
         title: "System information",
@@ -112,7 +116,8 @@ export default {
         radioModuleSerial: "Serial number",
         radioModuleBidCosRadioMAC: "Radio address (BidCos)",
         radioModuleHmIPRadioMAC: "Radio address (HmIP)",
-        radioModuleSGTIN: "SGTIN"
+        radioModuleSGTIN: "SGTIN",
+        loginForDetails: "Log in to show serial numbers, radio addresses and the connected CCU"
       }
     }
   }
