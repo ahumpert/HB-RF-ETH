@@ -132,10 +132,10 @@ export default {
           website: "https://github.com/axios/axios"
         },
         {
-          name: "Parcel",
-          copyright: "Copyright (c) 2017-present, Devon Govett",
+          name: "Vite",
+          copyright: "Copyright (c) 2019-present, VoidZero Inc. and Vite contributors",
           license: "MIT",
-          website: "https://parceljs.org/"
+          website: "https://vite.dev/"
         },
         {
           name: "Espressif IoT Development Framework",
