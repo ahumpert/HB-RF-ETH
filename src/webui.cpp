@@ -134,6 +134,15 @@ void formatRadioMAC(uint32_t radioMAC, char *buf)
     }
 }
 
+static bool constant_time_equals(const char *a, const char *b)
+{
+    size_t lenA = strlen(a), lenB = strlen(b);
+    unsigned char diff = (lenA != lenB);
+    for (size_t i = 0; i < lenA; i++)
+        diff |= (unsigned char)a[i] ^ (unsigned char)b[i < lenB ? i : 0];
+    return diff == 0;
+}
+
 esp_err_t validate_auth(httpd_req_t *req)
 {
     char auth[60] = {0};
@@ -143,19 +152,10 @@ esp_err_t validate_auth(httpd_req_t *req)
     if (strncmp(auth, "Token ", 6) != 0)
         return ESP_FAIL;
 
-    if (strcmp(auth + 6, _token) != 0)
+    if (!constant_time_equals(auth + 6, _token))
         return ESP_FAIL;
 
     return ESP_OK;
-}
-
-static bool constant_time_equals(const char *a, const char *b)
-{
-    size_t lenA = strlen(a), lenB = strlen(b);
-    unsigned char diff = (lenA != lenB);
-    for (size_t i = 0; i < lenA; i++)
-        diff |= (unsigned char)a[i] ^ (unsigned char)b[i < lenB ? i : 0];
-    return diff == 0;
 }
 
 static int _failedLogins = 0;
@@ -181,7 +181,7 @@ esp_err_t post_login_json_handler_func(httpd_req_t *req)
 
         char *password = cJSON_GetStringValue(cJSON_GetObjectItem(root, "password"));
 
-        bool isAuthenticated = (password != NULL) && constant_time_equals(password, _settings->getAdminPassword());
+        bool isAuthenticated = (password != NULL) && _settings->checkAdminPassword(password);
 
         if (isAuthenticated)
         {
