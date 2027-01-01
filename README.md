@@ -30,11 +30,11 @@ Hierbei gilt, dass bei einer debmatic oder piVCCU3 Installation immer nur ein Fu
   * Intialpasswort: admin
 * Firmware Update per Webinterface
 * Erkennung des Funkmoduls und Ausgabe von Typ, Seriennummer, Funkadresse und SGTIN in der WebUI
-* Regelmäßige Prüfung auf Firmwareupdates
+* Optionale Prüfung auf Firmwareupdates über GitHub Releases (standardmäßig deaktiviert)
 * Werksreset per Taster
 
 ### Bekannte Einschränkungen
-* Nach einem Neustart der Platine (z.B. bei Stromausfall) findet kein automatischer Reconnect statt, in diesem Fall muss die CCU Software daher neu gestartet werden.
+* Ab Firmware 1.4.0 verbindet sich die CCU nach einem Neustart der Platine (z.B. bei Stromausfall) automatisch wieder. Mit älteren Firmwareversionen muss in diesem Fall die CCU Software neu gestartet werden.
 * Die Stromversorgung mittels des Funkmoduls RPI-RF-MOD darf nur erfolgen, wenn keine andere Stromversorgung (USB oder PoE) angeschlossen ist.
 
 ### Werksreset
