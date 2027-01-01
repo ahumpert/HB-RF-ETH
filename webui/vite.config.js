@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite'
-import vue from '@vitejs/plugin-vue2'
+import vue from '@vitejs/plugin-vue'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync, constants } from 'node:zlib'
@@ -44,7 +44,7 @@ export default defineConfig({
       output: {
         entryFileNames: 'main.js',
         chunkFileNames: 'main.js',
-        inlineDynamicImports: true,
+        codeSplitting: false,
         assetFileNames: (asset) => (asset.name || '').endsWith('.css') ? 'main.css' : '[name][extname]'
       }
     }

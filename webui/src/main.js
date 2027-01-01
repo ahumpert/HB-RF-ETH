@@ -1,15 +1,28 @@
-import Vue from 'vue'
-
-import Vuex from "vuex";
-Vue.use(Vuex);
-
-import VueRouter from 'vue-router'
-Vue.use(VueRouter)
-
+import { createApp } from 'vue'
+import { createStore } from 'vuex'
+import { createRouter, createWebHistory } from 'vue-router'
+import { createI18n } from 'vue-i18n'
 import Axios from 'axios'
 
+import {
+  createBootstrap,
+  BAlert,
+  BButton,
+  BCard,
+  BForm,
+  BFormGroup,
+  BFormInput,
+  BFormRadio,
+  BFormRadioGroup,
+  BFormSelect,
+  BFormSelectOption,
+  BInputGroup,
+  BListGroup,
+  BListGroupItem
+} from 'bootstrap-vue-next'
+
 import 'bootstrap/dist/css/bootstrap.css'
-import 'bootstrap-vue/dist/bootstrap-vue.css'
+import 'bootstrap-vue-next/dist/bootstrap-vue-next.css'
 
 import App from './app.vue'
 import Home from './home.vue'
@@ -219,7 +232,7 @@ const moduleFirmwareUpdate = {
   }
 };
 
-const store = new Vuex.Store({
+const store = createStore({
   modules: {
     login: moduleLogin,
     sysInfo: moduleSysInfo,
@@ -228,14 +241,16 @@ const store = new Vuex.Store({
   }
 });
 
-const router = new VueRouter({
-  mode: "history",
+const router = createRouter({
+  history: createWebHistory(),
+  linkExactActiveClass: 'active',
   routes: [
     { path: '/', component: Home },
     { path: '/settings', component: Settings, meta: { requiresAuth: true } },
     { path: '/firmware', component: FirmwareUpdate, meta: { requiresAuth: true } },
     { path: '/about', component: About },
     { path: '/login', component: Login },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ]
 });
 
@@ -260,24 +275,40 @@ Axios.interceptors.request.use(
     }
     return request;
   },
-  error => { Promise.reject(error) }
+  error => Promise.reject(error)
 );
 
 Axios.interceptors.response.use(
   response => { return response; },
   error => {
-    if (error.response.status == 401) {
+    if (error.response && error.response.status == 401) {
       store.dispatch("login/logout");
-      router.go();
+      router.go(0);
     }
 
     return Promise.reject(error);
   }
 );
 
-new Vue({
-  el: '#app',
-  store,
-  router,
-  render: h => h(App)
+const i18n = createI18n({
+  legacy: false,
+  locale: navigator.language,
+  fallbackLocale: 'en',
+  missingWarn: false,
+  fallbackWarn: false
 });
+
+const app = createApp(App);
+app.use(store);
+app.use(router);
+app.use(i18n);
+app.use(createBootstrap());
+
+for (const [name, component] of Object.entries({
+  BAlert, BButton, BCard, BForm, BFormGroup, BFormInput, BFormRadio, BFormRadioGroup,
+  BFormSelect, BFormSelectOption, BInputGroup, BListGroup, BListGroupItem
+})) {
+  app.component(name, component);
+}
+
+app.mount('#app');

@@ -1,61 +1,61 @@
 <template>
   <div>
     <b-card
-      :header="$t('about.title')"
+      :header="t('about.title')"
       header-tag="h6"
       header-bg-variant="secondary"
       header-text-variant="white"
       class="mb-3"
     >
       <p>Copyright (c) 2022, Alexander Reinert</p>
-      <i18n path="about.license" tag="p">
+      <i18n-t keypath="about.license" tag="p">
         <template v-slot:link>
-          <a href="https://github.com/alexreinert/HB-RF-ETH" target="_new">{{ $t('about.firmware') }}</a>
+          <a href="https://github.com/alexreinert/HB-RF-ETH" target="_new">{{ t('about.firmware') }}</a>
         </template>
         <template v-slot:license>
           <a
             href="https://github.com/alexreinert/HB-RF-ETH/blob/master/LICENSE.md"
             target="_new"
-          >{{ $t('about.ccbyncsa4') }}</a>
+          >{{ t('about.ccbyncsa4') }}</a>
         </template>
-      </i18n>
-      <i18n path="about.license" tag="p">
+      </i18n-t>
+      <i18n-t keypath="about.license" tag="p">
         <template v-slot:link>
-          <a href="https://github.com/alexreinert/PCB" target="_new">{{ $t('about.hardware') }}</a>
+          <a href="https://github.com/alexreinert/PCB" target="_new">{{ t('about.hardware') }}</a>
         </template>
         <template v-slot:license>
           <a
             href="https://github.com/alexreinert/PCB/blob/master/LICENSE.md"
             target="_new"
-          >{{ $t('about.ccbyncsa4') }}</a>
+          >{{ t('about.ccbyncsa4') }}</a>
         </template>
-      </i18n>
+      </i18n-t>
     </b-card>
 
     <b-card
-      :header="$t('thirdParty.title')"
+      :header="t('thirdParty.title')"
       header-tag="h6"
       header-bg-variant="secondary"
       header-text-variant="white"
       class="mb-3"
     >
-      <p>{{ $t('thirdParty.containsThirdPartySoftware')}}</p>
-      <p>{{ $t('thirdParty.providedAsIs')}}</p>
+      <p>{{ t('thirdParty.containsThirdPartySoftware')}}</p>
+      <p>{{ t('thirdParty.providedAsIs')}}</p>
       <b-list-group>
         <b-list-group-item
           v-for="(lib, index) in libs"
-          v-bind:key="lib.name"
-          @click="$root.$emit('bv::toggle::collapse', 'collapse-lib-' + index)"
+          :key="lib.name"
+          @click="openLib = openLib === index ? null : index"
           style="cursor: pointer"
         >
           {{ lib.name }}
-          <b-collapse :id="'collapse-lib-' + index" class="mt-2">
+          <div v-if="openLib === index" class="mt-2" @click.stop>
             <p>
               <a :href="lib.website" target="_new">{{ lib.website }}</a>
             </p>
             <p class="mb-3" v-html="lib.copyright"></p>
-            <p class="text-monospace bg-light p-3 rounded" v-html="licenses[lib.license]"></p>
-          </b-collapse>
+            <p class="font-monospace bg-light p-3 rounded" v-html="licenses[lib.license]"></p>
+          </div>
         </b-list-group-item>
       </b-list-group>
     </b-card>
@@ -63,71 +63,102 @@
 </template>
 
 <script>
-import Vue from "vue";
+import { useI18n } from "vue-i18n";
 
-import VueI18n from "vue-i18n";
-Vue.use(VueI18n);
-
-import { LayoutPlugin } from "bootstrap-vue/esm/components/layout";
-Vue.use(LayoutPlugin);
-
-import { ListGroupPlugin } from "bootstrap-vue/esm/components/list-group";
-Vue.use(ListGroupPlugin);
-
-import { CardPlugin } from "bootstrap-vue/esm/components/card";
-Vue.use(CardPlugin);
+const MESSAGES = {
+  de: {
+    about: {
+      title: "Über",
+      license: "Die {link} ist veröffentlicht unter der {license}.",
+      firmware: "HB-RF-ETH Software",
+      hardware: "HB-RF-ETH Platine",
+      apache2: "Apache 2.0 Lizenz",
+      ccbyncsa4: "CC BY-NC-SA 4.0 Lizenz"
+    },
+    thirdParty: {
+      title: "Software Dritter",
+      firmware: "HB-RF-ETH firmware",
+      hardware: "HB-RF-ETH pcb",
+      containsThirdPartySoftware:
+        "Diese Software enthält freie Software Dritter, die unter verschiedenen Lizenzbedingungen weitergegeben wird. Eine Auflistung der freien Software, die in dieser Software zum Einsatz kommt, sowie die Lizenzbedingungen unter denen diese weitergegeben wird, finden Sie anbei.",
+      providedAsIs:
+        "Die Veröffentlichung der freien Software erfolgt, „wie es ist“, OHNE IRGENDEINE GARANTIE."
+    }
+  },
+  en: {
+    about: {
+      title: "About",
+      license: "The {link} is released under the {license}.",
+      firmware: "HB-RF-ETH software",
+      hardware: "HB-RF-ETH pcb",
+      apache2: "Apache License 2.0",
+      ccbyncsa4: "CC BY-NC-SA 4.0 License"
+    },
+    thirdParty: {
+      title: "Third party software",
+      containsThirdPartySoftware:
+        "This software contains free third party software products used under various license conditions. A list of free software to be used and the license conditions under which the particular free software will be passed on, can be found enclosed below.",
+      providedAsIs: "The software is provided “as is” WITHOUT ANY WARRANTY."
+    }
+  }
+};
 
 export default {
   name: "About",
+  setup() {
+    const { t } = useI18n({ messages: MESSAGES });
+    return { t };
+  },
   data() {
     return {
+      openLib: null,
       libs: [
         {
           name: "Bootstrap",
           copyright:
-            "Copyright (c) 2011-2020 Twitter, Inc.<br>Copyright (c) 2011-2020 The Bootstrap Authors",
+            "Copyright (c) 2011-2026 The Bootstrap Authors",
           license: "MIT",
           website: "https://www.getbootstrap.com/"
         },
         {
           name: "Vue.js",
-          copyright: "Copyright (c) 2020, Evan You",
+          copyright: "Copyright (c) 2018-present, Yuxi (Evan) You",
           license: "MIT",
-          website: "https://www.vuejs.org/"
+          website: "https://vuejs.org/"
         },
         {
           name: "Vuex",
-          copyright: "Copyright (c) 2020, Evan You",
+          copyright: "Copyright (c) 2015-present, Evan You",
           license: "MIT",
           website: "https://vuex.vuejs.org/"
         },
         {
           name: "vue-router",
-          copyright: "Copyright (c) 2020, Evan You",
+          copyright: "Copyright (c) 2019-present, Eduardo San Martin Morote",
           license: "MIT",
           website: "https://router.vuejs.org/"
         },
         {
-          name: "BootstrapVue",
-          copyright: "Copyright (c) 2016-2020, BootstrapVue",
+          name: "BootstrapVueNext",
+          copyright: "Copyright (c) BootstrapVueNext",
           license: "MIT",
-          website: "https://www.bootstrap-vue.org/"
+          website: "https://bootstrap-vue-next.github.io/bootstrap-vue-next/"
         },
         {
           name: "Vuelidate",
           copyright: "Copyright (c) 2019, Damian Dulisz",
           license: "MIT",
-          website: "https://vuelidate.js.org/"
+          website: "https://vuelidate-next.netlify.app/"
         },
         {
           name: "Vue I18n",
           copyright: "Copyright (c) 2020, kazuya kawaguchi",
           license: "MIT",
-          website: "https://kazupon.github.io/vue-i18n/"
+          website: "https://vue-i18n.intlify.dev/"
         },
         {
           name: "axios",
-          copyright: "Copyright (c) 2014-present, Matt Zabriskie",
+          copyright: "Copyright (c) 2014-present, Matt Zabriskie & Collaborators",
           license: "MIT",
           website: "https://github.com/axios/axios"
         },
@@ -336,45 +367,6 @@ export default {
                         <p>END OF TERMS AND CONDITIONS</p>'
       }
     };
-  },
-  i18n: {
-    locale: navigator.language,
-    fallbackLocale: "en",
-    messages: {
-      de: {
-        about: {
-          title: "Über",
-          license: "Die {link} ist veröffentlicht unter der {license}.",
-          firmware: "HB-RF-ETH Software",
-          hardware: "HB-RF-ETH Platine",
-          apache2: "Apache 2.0 Lizenz",
-          ccbyncsa4: "CC BY-NC-SA 4.0 Lizenz"
-        },
-        thirdParty: {
-          title: "Software Dritter",
-          firmware: "HB-RF-ETH firmware",
-          hardware: "HB-RF-ETH pcb",
-          containsThirdPartySoftware:
-            "Diese Software enthält freie Software Dritter, die unter verschiedenen Lizenzbedingungen weitergegeben wird. Eine Auflistung der freien Software, die in dieser Software zum Einsatz kommt, sowie die Lizenzbedingungen unter denen diese weitergegeben wird, finden Sie anbei.",
-          providedAsIs:
-            "Die Veröffentlichung der freien Software erfolgt, „wie es ist“, OHNE IRGENDEINE GARANTIE."
-        }
-      },
-      en: {
-        about: {
-          title: "About",
-          license: "The {link} is released under the {license}.",
-          apache2: "Apache License 2.0",
-          ccbyncsa4: "CC BY-NC-SA 4.0 License"
-        },
-        thirdParty: {
-          title: "Third party software",
-          containsThirdPartySoftware:
-            "This software contains free third party software products used under various license conditions. A list of free software to be used and the license conditions under which the particular free software will be passed on, can be found enclosed below.",
-          providedAsIs: "The software is provided “as is” WITHOUT ANY WARRANTY."
-        }
-      }
-    }
   }
 };
 </script>
