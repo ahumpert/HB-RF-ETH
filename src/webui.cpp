@@ -28,6 +28,7 @@
 #include "esp_ota_ops.h"
 #include "esp_app_desc.h"
 #include "esp_timer.h"
+#include "esp_system.h"
 #include "mbedtls/md.h"
 #include "mbedtls/base64.h"
 
@@ -583,6 +584,70 @@ httpd_uri_t post_ota_update_handler = {
     .handler = post_ota_update_handler_func,
     .user_ctx = NULL};
 
+static esp_timer_handle_t _restartTimer = NULL;
+
+static void restart_timer_callback(void *arg)
+{
+    ESP_LOGW(TAG, "Restarting as requested via WebUI");
+    esp_restart();
+}
+
+// Restart after a short delay, so the HTTP response is still delivered
+static esp_err_t schedule_restart(uint32_t delayMs)
+{
+    if (_restartTimer == NULL)
+    {
+        esp_timer_create_args_t args = {};
+        args.callback = restart_timer_callback;
+        args.name = "webui_restart";
+        if (esp_timer_create(&args, &_restartTimer) != ESP_OK)
+        {
+            _restartTimer = NULL;
+            return ESP_FAIL;
+        }
+    }
+
+    esp_timer_stop(_restartTimer); // not running is fine
+    return esp_timer_start_once(_restartTimer, (uint64_t)delayMs * 1000);
+}
+
+esp_err_t post_restart_json_handler_func(httpd_req_t *req)
+{
+    if (validate_auth(req) != ESP_OK)
+    {
+        httpd_resp_set_status(req, "401 Not authorized");
+        httpd_resp_sendstr(req, "401 Not authorized");
+        return ESP_OK;
+    }
+
+    // discard a request body, if any
+    char buffer[64];
+    int remaining = req->content_len;
+    while (remaining > 0)
+    {
+        int len = httpd_req_recv(req, buffer, MIN(remaining, (int)sizeof(buffer)));
+        if (len <= 0)
+            break;
+        remaining -= len;
+    }
+
+    if (schedule_restart(1000) != ESP_OK)
+    {
+        httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Could not schedule restart");
+        return ESP_OK;
+    }
+
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, "{\"restarting\":true}");
+    return ESP_OK;
+}
+
+httpd_uri_t post_restart_json_handler = {
+    .uri = "/restart.json",
+    .method = HTTP_POST,
+    .handler = post_restart_json_handler_func,
+    .user_ctx = NULL};
+
 WebUI::WebUI(Settings *settings, LED *statusLED, SysInfo *sysInfo, UpdateCheck *updateCheck, Ethernet *ethernet, RawUartUdpListener *rawUartUdpListener, RadioModuleConnector *radioModuleConnector, RadioModuleDetector *radioModuleDetector)
 {
     _settings = settings;
@@ -618,7 +683,7 @@ void WebUI::start()
 {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.lru_purge_enable = true;
-    config.max_uri_handlers = 10;
+    config.max_uri_handlers = 12;
     config.uri_match_fn = httpd_uri_match_wildcard;
 
     httpd_handle_t _httpd_handle = NULL;
@@ -630,6 +695,7 @@ void WebUI::start()
         httpd_register_uri_handler(_httpd_handle, &get_settings_json_handler);
         httpd_register_uri_handler(_httpd_handle, &post_settings_json_handler);
         httpd_register_uri_handler(_httpd_handle, &post_ota_update_handler);
+        httpd_register_uri_handler(_httpd_handle, &post_restart_json_handler);
 
         httpd_register_uri_handler(_httpd_handle, &main_js_gz_handler);
         httpd_register_uri_handler(_httpd_handle, &main_css_gz_handler);

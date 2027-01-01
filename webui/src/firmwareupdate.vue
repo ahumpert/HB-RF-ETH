@@ -29,6 +29,9 @@
           @change="file = $event.target.files[0] || null"
         />
       </b-form-group>
+      <b-form-group label-cols-sm="4">
+        <b-form-checkbox v-model="autoRestart" switch>{{ t('autoRestart') }}</b-form-checkbox>
+      </b-form-group>
       <div v-if="progress > 0" class="progress mb-3" style="height: 1rem">
         <div
           class="progress-bar progress-bar-striped progress-bar-animated"
@@ -39,13 +42,14 @@
           aria-valuemax="100"
         ></div>
       </div>
-      <b-alert variant="success" v-model="showSuccess" dismissible>{{ t("uploadSuccess") }}</b-alert>
+      <b-alert variant="success" :model-value="showSuccess">{{ t("uploadSuccess") }}</b-alert>
+      <restart v-if="showSuccess" ref="restart" class="mb-3"></restart>
       <b-alert variant="danger" v-model="showError" dismissible>{{ t("uploadError") }}</b-alert>
       <b-form-group label-cols-sm="9">
         <b-button
           variant="primary"
           class="w-100"
-          :disabled="file == null || progress > 0"
+          :disabled="file == null || progress > 0 || showSuccess"
           @click="firmwareUpdateClick"
         >{{ t('upload') }}</b-button>
       </b-form-group>
@@ -55,6 +59,9 @@
 
 <script>
 import { useI18n } from "vue-i18n";
+import Restart from "./restart.vue";
+
+const AUTO_RESTART_KEY = "hb-rf-eth-auto-restart";
 
 // numeric comparison of dotted versions, e.g. 1.10.0 > 1.9.2
 function compareVersions(a, b) {
@@ -69,6 +76,9 @@ function compareVersions(a, b) {
 
 export default {
   name: "FirmwareUpdate",
+  components: {
+    Restart
+  },
   setup() {
     const { t } = useI18n({
       messages: {
@@ -79,8 +89,9 @@ export default {
             "Ein Update auf Version {latestVersion} ist auf {github} verfügbar.",
           updateFile: "Firmware Datei",
           upload: "Hochladen",
+          autoRestart: "Nach dem Hochladen automatisch neu starten",
           uploadSuccess:
-            "Die Firmware wurde erfolgreich hochgeladen. Bitte starten Sie das System neu um sie zu aktivieren.",
+            "Die Firmware wurde erfolgreich hochgeladen. Sie wird mit dem nächsten Neustart aktiv.",
           uploadError: "Es ist ein Fehler aufgetreten."
         },
         en: {
@@ -90,8 +101,9 @@ export default {
             "An update to version {latestVersion} is available at {github}.",
           updateFile: "Firmware file",
           upload: "Upload",
+          autoRestart: "Restart automatically after the upload",
           uploadSuccess:
-            "Firmware Update successfully uploaded. Please restart to activate.",
+            "Firmware update successfully uploaded. It becomes active with the next restart.",
           uploadError: "An error occured."
         }
       }
@@ -101,6 +113,7 @@ export default {
   data() {
     return {
       file: null,
+      autoRestart: localStorage.getItem(AUTO_RESTART_KEY) !== "false",
       showError: false,
       showSuccess: false,
       releasesUrl: "https://github.com/ahumpert/HB-RF-ETH/releases"
@@ -121,6 +134,11 @@ export default {
       return this.$store.state.firmwareUpdate.progress;
     }
   },
+  watch: {
+    autoRestart(value) {
+      localStorage.setItem(AUTO_RESTART_KEY, value ? "true" : "false");
+    }
+  },
   methods: {
     firmwareUpdateClick() {
       this.showError = false;
@@ -130,6 +148,9 @@ export default {
           this.showSuccess = true;
           this.file = null;
           if (this.$refs.fileInput) this.$refs.fileInput.value = "";
+          if (this.autoRestart) {
+            this.$nextTick(() => this.$refs.restart.start());
+          }
         },
         () => {
           this.$store.commit("firmwareUpdate/progress", 0);

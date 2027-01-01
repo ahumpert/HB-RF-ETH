@@ -28,7 +28,8 @@ Hierbei gilt, dass bei einer debmatic oder piVCCU3 Installation immer nur ein Fu
 * Netzwerkeinsellungen per DHCP oder statisch konfigurierbar
 * WebUI zur Konfiguration
   * Intialpasswort: admin
-* Firmware Update per Webinterface
+* Firmware Update per Webinterface, optional mit automatischem Neustart
+* Neustart per Webinterface (z.B. nach einem Firmware Update oder geänderten Einstellungen)
 * Erkennung des Funkmoduls und Ausgabe von Typ, Seriennummer, Funkadresse und SGTIN in der WebUI
 * Optionale Prüfung auf Firmwareupdates über GitHub Releases (standardmäßig deaktiviert)
 * Werksreset per Taster
